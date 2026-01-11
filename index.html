@@ -1,0 +1,2859 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Wilderness Survivor</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            background: #000;
+            color: #fff;
+            position: relative;
+        }
+
+        #gameCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* HUD Principal */
+        #hud {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .status-bars {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: 300px;
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 10px;
+            padding: 15px;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .status-bar {
+            margin-bottom: 10px;
+        }
+
+        .status-bar:last-child {
+            margin-bottom: 0;
+        }
+
+        .status-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 4px;
+            font-size: 12px;
+            color: #aaa;
+        }
+
+        .bar-container {
+            height: 8px;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .bar {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+
+        .health .bar { background: linear-gradient(90deg, #ff3333, #ff6666); }
+        .hunger .bar { background: linear-gradient(90deg, #ffaa00, #ffcc44); }
+        .thirst .bar { background: linear-gradient(90deg, #0066cc, #3399ff); }
+        .energy .bar { background: linear-gradient(90deg, #00aa44, #44dd77); }
+        .temperature .bar { background: linear-gradient(90deg, #0099ff, #ff5500); }
+
+        .hotkey-bar {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 10px;
+            padding: 10px;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .hotkey-slot {
+            width: 60px;
+            height: 60px;
+            background: rgba(30, 30, 40, 0.7);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid rgba(100, 100, 150, 0.5);
+            position: relative;
+        }
+
+        .hotkey-slot.active {
+            border-color: #4d94ff;
+            box-shadow: 0 0 10px #4d94ff;
+        }
+
+        .hotkey-number {
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            font-size: 10px;
+            color: #aaa;
+        }
+
+        .hotkey-icon {
+            font-size: 20px;
+            margin-bottom: 4px;
+        }
+
+        .hotkey-count {
+            font-size: 12px;
+            color: #fff;
+        }
+
+        .crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 20px;
+            height: 20px;
+            pointer-events: none;
+        }
+
+        .crosshair-inner {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        .crosshair-part {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.8);
+        }
+
+        .crosshair-top {
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 2px;
+            height: 8px;
+        }
+
+        .crosshair-bottom {
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 2px;
+            height: 8px;
+        }
+
+        .crosshair-left {
+            left: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 8px;
+            height: 2px;
+        }
+
+        .crosshair-right {
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 8px;
+            height: 2px;
+        }
+
+        /* Indicadores de status */
+        .indicators {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            align-items: flex-end;
+        }
+
+        .indicator {
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 8px;
+            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            max-width: 250px;
+        }
+
+        .indicator i {
+            font-size: 16px;
+        }
+
+        .indicator.bleeding i { color: #ff3333; }
+        .indicator.cold i { color: #66ccff; }
+        .indicator.hot i { color: #ff5500; }
+        .indicator.sick i { color: #aa66ff; }
+        .indicator.hungry i { color: #ffaa00; }
+        .indicator.thirsty i { color: #3399ff; }
+
+        .indicator-text {
+            font-size: 12px;
+            color: #fff;
+        }
+
+        /* Menu Radial */
+        #radialMenu {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 300px;
+            height: 300px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+            z-index: 100;
+        }
+
+        #radialMenu.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .radial-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80px;
+            height: 80px;
+            background: rgba(20, 20, 30, 0.9);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid rgba(100, 150, 255, 0.7);
+            box-shadow: 0 0 20px rgba(100, 150, 255, 0.5);
+        }
+
+        .radial-option {
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            background: rgba(30, 30, 40, 0.9);
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transform-origin: center;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .radial-option:hover {
+            background: rgba(50, 70, 100, 0.9);
+            border-color: #4d94ff;
+            transform: scale(1.1);
+        }
+
+        .radial-option i {
+            font-size: 20px;
+            margin-bottom: 4px;
+            color: #fff;
+        }
+
+        .radial-option span {
+            font-size: 10px;
+            color: #ddd;
+        }
+
+        /* Menu de Inventário */
+        #inventory {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 15, 25, 0.95);
+            backdrop-filter: blur(10px);
+            z-index: 50;
+            display: none;
+            flex-direction: column;
+            padding: 20px;
+        }
+
+        #inventory.active {
+            display: flex;
+        }
+
+        .inventory-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .inventory-title {
+            font-size: 24px;
+            color: #fff;
+        }
+
+        .inventory-close {
+            background: rgba(255, 50, 50, 0.7);
+            border: none;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .inventory-body {
+            display: flex;
+            flex: 1;
+            gap: 30px;
+        }
+
+        .inventory-grid {
+            flex: 3;
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(6, 1fr);
+            gap: 8px;
+            background: rgba(20, 25, 40, 0.7);
+            padding: 15px;
+            border-radius: 10px;
+            border: 1px solid rgba(100, 120, 200, 0.3);
+        }
+
+        .inventory-slot {
+            aspect-ratio: 1;
+            background: rgba(30, 35, 50, 0.7);
+            border-radius: 5px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .inventory-slot:hover {
+            background: rgba(40, 60, 90, 0.7);
+            border-color: #4d94ff;
+        }
+
+        .inventory-slot.empty {
+            background: rgba(20, 25, 40, 0.5);
+        }
+
+        .slot-icon {
+            font-size: 20px;
+            margin-bottom: 5px;
+        }
+
+        .slot-count {
+            position: absolute;
+            bottom: 5px;
+            right: 5px;
+            font-size: 12px;
+            color: #fff;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 3px;
+            padding: 1px 4px;
+        }
+
+        .inventory-sidebar {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .player-stats {
+            background: rgba(20, 25, 40, 0.7);
+            border-radius: 10px;
+            padding: 15px;
+            border: 1px solid rgba(100, 120, 200, 0.3);
+        }
+
+        .stats-title {
+            font-size: 16px;
+            margin-bottom: 10px;
+            color: #aaccff;
+        }
+
+        .stats-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+        }
+
+        .stat-name {
+            color: #aaa;
+        }
+
+        .stat-value {
+            color: #fff;
+        }
+
+        /* Menu de Crafting */
+        #craftingMenu {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 20, 30, 0.95);
+            backdrop-filter: blur(10px);
+            z-index: 50;
+            display: none;
+            flex-direction: column;
+            padding: 20px;
+        }
+
+        #craftingMenu.active {
+            display: flex;
+        }
+
+        .crafting-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .crafting-title {
+            font-size: 24px;
+            color: #fff;
+        }
+
+        .crafting-close {
+            background: rgba(255, 50, 50, 0.7);
+            border: none;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .crafting-categories {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .crafting-category {
+            background: rgba(30, 40, 60, 0.7);
+            border: 1px solid rgba(100, 120, 200, 0.3);
+            color: #ccc;
+            padding: 10px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .crafting-category:hover,
+        .crafting-category.active {
+            background: rgba(50, 80, 120, 0.9);
+            color: #fff;
+            border-color: #4d94ff;
+        }
+
+        .crafting-recipes {
+            flex: 1;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .crafting-recipe {
+            background: rgba(20, 30, 50, 0.7);
+            border-radius: 10px;
+            padding: 15px;
+            border: 1px solid rgba(100, 120, 200, 0.3);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .crafting-recipe:hover {
+            background: rgba(30, 50, 80, 0.9);
+            border-color: #4d94ff;
+        }
+
+        .recipe-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .recipe-icon {
+            font-size: 24px;
+            width: 40px;
+            height: 40px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .recipe-name {
+            font-size: 16px;
+            color: #fff;
+        }
+
+        .recipe-ingredients {
+            margin-top: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .ingredient {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+        }
+
+        .ingredient-name {
+            color: #aaa;
+        }
+
+        .ingredient-count {
+            color: #fff;
+        }
+
+        .recipe-craft-btn {
+            margin-top: 15px;
+            width: 100%;
+            padding: 8px;
+            background: rgba(30, 100, 200, 0.7);
+            border: none;
+            border-radius: 5px;
+            color: white;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+
+        .recipe-craft-btn:hover:not(:disabled) {
+            background: rgba(40, 120, 220, 0.9);
+        }
+
+        .recipe-craft-btn:disabled {
+            background: rgba(60, 60, 60, 0.7);
+            color: #888;
+            cursor: not-allowed;
+        }
+
+        /* Menu de Construção */
+        #buildMenu {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 20, 30, 0.9);
+            backdrop-filter: blur(10px);
+            z-index: 50;
+            display: none;
+            flex-direction: column;
+            padding: 20px;
+        }
+
+        #buildMenu.active {
+            display: flex;
+        }
+
+        .build-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .build-title {
+            font-size: 24px;
+            color: #fff;
+        }
+
+        .build-close {
+            background: rgba(255, 50, 50, 0.7);
+            border: none;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .build-categories {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .build-category {
+            background: rgba(30, 40, 60, 0.7);
+            border: 1px solid rgba(100, 120, 200, 0.3);
+            color: #ccc;
+            padding: 10px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .build-category:hover,
+        .build-category.active {
+            background: rgba(50, 80, 120, 0.9);
+            color: #fff;
+            border-color: #4d94ff;
+        }
+
+        .build-items {
+            flex: 1;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 15px;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .build-item {
+            background: rgba(20, 30, 50, 0.7);
+            border-radius: 10px;
+            padding: 15px;
+            border: 1px solid rgba(100, 120, 200, 0.3);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 10px;
+        }
+
+        .build-item:hover {
+            background: rgba(30, 50, 80, 0.9);
+            border-color: #4d94ff;
+        }
+
+        .build-icon {
+            font-size: 32px;
+            width: 60px;
+            height: 60px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 5px;
+        }
+
+        .build-item-name {
+            font-size: 16px;
+            color: #fff;
+        }
+
+        .build-item-desc {
+            font-size: 12px;
+            color: #aaa;
+        }
+
+        .build-item-cost {
+            margin-top: 5px;
+            font-size: 13px;
+            color: #ffcc44;
+        }
+
+        /* Notificações */
+        #notifications {
+            position: fixed;
+            top: 100px;
+            right: 20px;
+            width: 300px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 30;
+        }
+
+        .notification {
+            background: rgba(20, 25, 40, 0.9);
+            border-radius: 8px;
+            padding: 15px;
+            border-left: 4px solid #4d94ff;
+            backdrop-filter: blur(5px);
+            transform: translateX(100%);
+            opacity: 0;
+            animation: slideIn 0.3s forwards, fadeOut 0.3s forwards 2.7s;
+        }
+
+        @keyframes slideIn {
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        @keyframes fadeOut {
+            to {
+                opacity: 0;
+                transform: translateX(100%);
+            }
+        }
+
+        .notification-title {
+            font-size: 14px;
+            color: #fff;
+            margin-bottom: 5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .notification-text {
+            font-size: 13px;
+            color: #ccc;
+        }
+
+        /* Menu de Pausa */
+        #pauseMenu {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 5, 15, 0.9);
+            backdrop-filter: blur(10px);
+            z-index: 100;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #pauseMenu.active {
+            display: flex;
+        }
+
+        .pause-title {
+            font-size: 48px;
+            color: #fff;
+            margin-bottom: 40px;
+            text-shadow: 0 0 10px rgba(77, 148, 255, 0.7);
+        }
+
+        .pause-menu {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            width: 300px;
+        }
+
+        .pause-btn {
+            background: rgba(30, 60, 100, 0.7);
+            border: 2px solid rgba(100, 150, 255, 0.5);
+            color: white;
+            padding: 15px;
+            font-size: 18px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+        }
+
+        .pause-btn:hover {
+            background: rgba(40, 80, 140, 0.9);
+            border-color: #4d94ff;
+            transform: scale(1.05);
+        }
+
+        /* Mobile Controls */
+        #mobileControls {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            width: 150px;
+            height: 150px;
+            z-index: 20;
+            display: none;
+        }
+
+        #joystick {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: rgba(30, 30, 40, 0.5);
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+        }
+
+        #joystickHandle {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            background: rgba(255, 255, 255, 0.8);
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        #mobileActionButtons {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            display: none;
+            flex-direction: column;
+            gap: 15px;
+            z-index: 20;
+        }
+
+        .mobile-action-btn {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            background: rgba(30, 60, 100, 0.7);
+            border: 2px solid rgba(100, 150, 255, 0.5);
+            color: white;
+            font-size: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        /* Responsividade */
+        @media (max-width: 768px) {
+            .status-bars {
+                width: 200px;
+                padding: 10px;
+                top: 10px;
+                left: 10px;
+            }
+            
+            .hotkey-bar {
+                bottom: 180px;
+                gap: 5px;
+                padding: 8px;
+            }
+            
+            .hotkey-slot {
+                width: 50px;
+                height: 50px;
+            }
+            
+            .indicators {
+                top: 10px;
+                right: 10px;
+            }
+            
+            .indicator {
+                padding: 6px 10px;
+            }
+            
+            #mobileControls, #mobileActionButtons {
+                display: block;
+            }
+        }
+
+        /* Tela de Carregamento */
+        #loadingScreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #0a0f1a;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            transition: opacity 1s ease;
+        }
+
+        .loading-title {
+            font-size: 36px;
+            color: #4d94ff;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px rgba(77, 148, 255, 0.7);
+        }
+
+        .loading-progress-container {
+            width: 300px;
+            height: 20px;
+            background: rgba(30, 40, 60, 0.7);
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+
+        .loading-progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #0066cc, #4d94ff);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .loading-text {
+            font-size: 14px;
+            color: #aaa;
+        }
+    </style>
+</head>
+<body>
+    <!-- Tela de Carregamento -->
+    <div id="loadingScreen">
+        <h1 class="loading-title">Wilderness Survivor</h1>
+        <div class="loading-progress-container">
+            <div class="loading-progress-bar" id="loadingBar"></div>
+        </div>
+        <div class="loading-text" id="loadingText">Carregando motores 3D...</div>
+    </div>
+
+    <!-- Canvas do Jogo -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD do Jogo -->
+    <div id="hud">
+        <!-- Barras de Status -->
+        <div class="status-bars">
+            <div class="status-bar health">
+                <div class="status-label">
+                    <span>SAÚDE</span>
+                    <span id="healthValue">100%</span>
+                </div>
+                <div class="bar-container">
+                    <div class="bar" id="healthBar" style="width: 100%;"></div>
+                </div>
+            </div>
+            <div class="status-bar hunger">
+                <div class="status-label">
+                    <span>FOME</span>
+                    <span id="hungerValue">100%</span>
+                </div>
+                <div class="bar-container">
+                    <div class="bar" id="hungerBar" style="width: 100%;"></div>
+                </div>
+            </div>
+            <div class="status-bar thirst">
+                <div class="status-label">
+                    <span>SEDE</span>
+                    <span id="thirstValue">100%</span>
+                </div>
+                <div class="bar-container">
+                    <div class="bar" id="thirstBar" style="width: 100%;"></div>
+                </div>
+            </div>
+            <div class="status-bar energy">
+                <div class="status-label">
+                    <span>ENERGIA</span>
+                    <span id="energyValue">100%</span>
+                </div>
+                <div class="bar-container">
+                    <div class="bar" id="energyBar" style="width: 100%;"></div>
+                </div>
+            </div>
+            <div class="status-bar temperature">
+                <div class="status-label">
+                    <span>TEMPERATURA</span>
+                    <span id="temperatureValue">36°C</span>
+                </div>
+                <div class="bar-container">
+                    <div class="bar" id="temperatureBar" style="width: 50%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Hotbar -->
+        <div class="hotkey-bar">
+            <div class="hotkey-slot active" data-slot="0">
+                <div class="hotkey-number">1</div>
+                <div class="hotkey-icon">✊</div>
+                <div class="hotkey-count"></div>
+            </div>
+            <div class="hotkey-slot" data-slot="1">
+                <div class="hotkey-number">2</div>
+                <div class="hotkey-icon">🪓</div>
+                <div class="hotkey-count"></div>
+            </div>
+            <div class="hotkey-slot" data-slot="2">
+                <div class="hotkey-number">3</div>
+                <div class="hotkey-icon">🏹</div>
+                <div class="hotkey-count"></div>
+            </div>
+            <div class="hotkey-slot" data-slot="3">
+                <div class="hotkey-number">4</div>
+                <div class="hotkey-icon">🔥</div>
+                <div class="hotkey-count"></div>
+            </div>
+            <div class="hotkey-slot" data-slot="4">
+                <div class="hotkey-number">5</div>
+                <div class="hotkey-icon">🥤</div>
+                <div class="hotkey-count"></div>
+            </div>
+        </div>
+
+        <!-- Mira -->
+        <div class="crosshair">
+            <div class="crosshair-inner">
+                <div class="crosshair-part crosshair-top"></div>
+                <div class="crosshair-part crosshair-bottom"></div>
+                <div class="crosshair-part crosshair-left"></div>
+                <div class="crosshair-part crosshair-right"></div>
+            </div>
+        </div>
+
+        <!-- Indicadores de Status -->
+        <div class="indicators">
+            <!-- Os indicadores serão adicionados dinamicamente -->
+        </div>
+    </div>
+
+    <!-- Menu Radial -->
+    <div id="radialMenu">
+        <div class="radial-center">
+            <i class="fas fa-times"></i>
+        </div>
+        <!-- Opções serão adicionadas dinamicamente -->
+    </div>
+
+    <!-- Menu de Inventário -->
+    <div id="inventory">
+        <div class="inventory-header">
+            <h2 class="inventory-title">Inventário</h2>
+            <button class="inventory-close" id="closeInventory">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="inventory-body">
+            <div class="inventory-grid" id="inventoryGrid">
+                <!-- Slots de inventário serão gerados dinamicamente -->
+            </div>
+            <div class="inventory-sidebar">
+                <div class="player-stats">
+                    <h3 class="stats-title">Status do Jogador</h3>
+                    <div class="stats-list" id="playerStatsList">
+                        <!-- Status serão adicionados dinamicamente -->
+                    </div>
+                </div>
+                <div class="player-stats">
+                    <h3 class="stats-title">Habilidades</h3>
+                    <div class="stats-list" id="playerSkillsList">
+                        <!-- Habilidades serão adicionadas dinamicamente -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Menu de Crafting -->
+    <div id="craftingMenu">
+        <div class="crafting-header">
+            <h2 class="crafting-title">Crafting</h2>
+            <button class="crafting-close" id="closeCrafting">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="crafting-categories" id="craftingCategories">
+            <!-- Categorias serão adicionadas dinamicamente -->
+        </div>
+        <div class="crafting-recipes" id="craftingRecipes">
+            <!-- Receitas serão adicionadas dinamicamente -->
+        </div>
+    </div>
+
+    <!-- Menu de Construção -->
+    <div id="buildMenu">
+        <div class="build-header">
+            <h2 class="build-title">Construção</h2>
+            <button class="build-close" id="closeBuild">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="build-categories" id="buildCategories">
+            <!-- Categorias serão adicionadas dinamicamente -->
+        </div>
+        <div class="build-items" id="buildItems">
+            <!-- Itens de construção serão adicionados dinamicamente -->
+        </div>
+    </div>
+
+    <!-- Menu de Pausa -->
+    <div id="pauseMenu">
+        <h1 class="pause-title">Wilderness Survivor</h1>
+        <div class="pause-menu">
+            <button class="pause-btn" id="resumeBtn">Continuar</button>
+            <button class="pause-btn" id="saveBtn">Salvar Jogo</button>
+            <button class="pause-btn" id="settingsBtn">Configurações</button>
+            <button class="pause-btn" id="quitBtn">Sair</button>
+        </div>
+    </div>
+
+    <!-- Notificações -->
+    <div id="notifications">
+        <!-- Notificações serão adicionadas dinamicamente -->
+    </div>
+
+    <!-- Controles Mobile -->
+    <div id="mobileControls">
+        <div id="joystick">
+            <div id="joystickHandle"></div>
+        </div>
+    </div>
+    
+    <div id="mobileActionButtons">
+        <div class="mobile-action-btn" id="mobileJump">
+            <i class="fas fa-arrow-up"></i>
+        </div>
+        <div class="mobile-action-btn" id="mobileAction">
+            <i class="fas fa-hand"></i>
+        </div>
+        <div class="mobile-action-btn" id="mobileAttack">
+            <i class="fas fa-fist-raised"></i>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <!-- Babylon.js e dependências -->
+    <script src="https://cdn.babylonjs.com/babylon.js"></script>
+    <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
+    <script src="https://cdn.babylonjs.com/gui/babylon.gui.min.js"></script>
+    <script src="https://cdn.babylonjs.com/inspector/babylon.inspector.bundle.js"></script>
+    <script src="https://cdn.babylonjs.com/proceduralTexturesLibrary/babylon.proceduralTextures.min.js"></script>
+    <script src="https://cdn.babylonjs.com/postProcessesLibrary/babylonjs.postProcess.min.js"></script>
+    <script src="https://cdn.babylonjs.com/materialsLibrary/babylonjs.materials.min.js"></script>
+    
+    <!-- Física -->
+    <script src="https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"></script>
+    <script src="https://cdn.babylonjs.com/gamepad/babylon.gamepad.min.js"></script>
+    
+    <!-- Scripts do Jogo -->
+    <script>
+        // Configuração principal
+        const CONFIG = {
+            DEBUG: false,
+            VERSION: "1.0.0",
+            SAVE_KEY: "wilderness_survivor_save",
+            WORLD_SEED: "wilderness_survivor_2023",
+            CHUNK_SIZE: 64,
+            RENDER_DISTANCE: 4,
+            DAY_CYCLE_DURATION: 1200, // segundos
+            AUTO_SAVE_INTERVAL: 60000 // milisegundos
+        };
+
+        // Estado do jogo
+        const GameState = {
+            player: {
+                health: 100,
+                maxHealth: 100,
+                hunger: 100,
+                thirst: 100,
+                energy: 100,
+                temperature: 36.5,
+                weight: 0,
+                maxWeight: 50,
+                xp: 0,
+                level: 1,
+                position: { x: 0, y: 0, z: 0 },
+                rotation: { x: 0, y: 0, z: 0 }
+            },
+            inventory: {
+                items: [],
+                slots: 40
+            },
+            hotbar: {
+                items: new Array(10).fill(null),
+                selectedIndex: 0
+            },
+            skills: {
+                survival: 1,
+                construction: 1,
+                combat: 1,
+                gathering: 1
+            },
+            world: {
+                time: 0.5, // 0 = meia-noite, 0.5 = meio-dia
+                weather: "clear",
+                temperature: 20,
+                discoveredAreas: []
+            },
+            structures: [],
+            gameTime: 0,
+            isPaused: false
+        };
+
+        // Sistema de Notificações
+        class NotificationSystem {
+            constructor() {
+                this.container = document.getElementById('notifications');
+            }
+
+            show(title, text, type = "info", duration = 3000) {
+                const notification = document.createElement('div');
+                notification.className = `notification ${type}`;
+                
+                let icon = "ℹ️";
+                if (type === "warning") icon = "⚠️";
+                if (type === "error") icon = "❌";
+                if (type === "success") icon = "✅";
+                if (type === "item") icon = "📦";
+                
+                notification.innerHTML = `
+                    <div class="notification-title">
+                        <span>${icon}</span>
+                        <span>${title}</span>
+                    </div>
+                    <div class="notification-text">${text}</div>
+                `;
+                
+                this.container.appendChild(notification);
+                
+                setTimeout(() => {
+                    if (notification.parentNode) {
+                        notification.parentNode.removeChild(notification);
+                    }
+                }, duration);
+            }
+        }
+
+        // Sistema de Input
+        class InputSystem {
+            constructor() {
+                this.keys = {};
+                this.mouse = { x: 0, y: 0, down: false, rightDown: false };
+                this.gamepad = null;
+                this.isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+                this.joystickActive = false;
+                this.joystickVector = { x: 0, y: 0 };
+                
+                this.setupEventListeners();
+            }
+
+            setupEventListeners() {
+                // Teclado
+                window.addEventListener('keydown', (e) => {
+                    this.keys[e.key.toLowerCase()] = true;
+                    
+                    // Impedir comportamento padrão para teclas de jogo
+                    if ([' ', 'w', 'a', 's', 'd', 'tab', 'e', 'f', 'q', 'r'].includes(e.key.toLowerCase())) {
+                        e.preventDefault();
+                    }
+                });
+
+                window.addEventListener('keyup', (e) => {
+                    this.keys[e.key.toLowerCase()] = false;
+                });
+
+                // Mouse
+                window.addEventListener('mousemove', (e) => {
+                    this.mouse.x = e.clientX;
+                    this.mouse.y = e.clientY;
+                });
+
+                window.addEventListener('mousedown', (e) => {
+                    if (e.button === 0) this.mouse.down = true;
+                    if (e.button === 2) this.mouse.rightDown = true;
+                    e.preventDefault();
+                });
+
+                window.addEventListener('mouseup', (e) => {
+                    if (e.button === 0) this.mouse.down = false;
+                    if (e.button === 2) this.mouse.rightDown = false;
+                });
+
+                // Context menu
+                window.addEventListener('contextmenu', (e) => {
+                    e.preventDefault();
+                });
+
+                // Gamepad
+                window.addEventListener("gamepadconnected", (e) => {
+                    this.gamepad = e.gamepad;
+                });
+
+                window.addEventListener("gamepaddisconnected", (e) => {
+                    this.gamepad = null;
+                });
+
+                // Controles Mobile
+                if (this.isMobile) {
+                    this.setupMobileControls();
+                }
+            }
+
+            setupMobileControls() {
+                const joystick = document.getElementById('joystick');
+                const handle = document.getElementById('joystickHandle');
+                
+                let joystickRect = joystick.getBoundingClientRect();
+                let joystickCenter = {
+                    x: joystickRect.left + joystickRect.width / 2,
+                    y: joystickRect.top + joystickRect.height / 2
+                };
+                
+                const updateJoystickPosition = (clientX, clientY) => {
+                    const dx = clientX - joystickCenter.x;
+                    const dy = clientY - joystickCenter.y;
+                    
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    const maxDistance = joystickRect.width / 2;
+                    
+                    if (distance > maxDistance) {
+                        const angle = Math.atan2(dy, dx);
+                        this.joystickVector.x = Math.cos(angle);
+                        this.joystickVector.y = Math.sin(angle);
+                        
+                        handle.style.left = `${Math.cos(angle) * maxDistance}px`;
+                        handle.style.top = `${Math.sin(angle) * maxDistance}px`;
+                    } else {
+                        this.joystickVector.x = dx / maxDistance;
+                        this.joystickVector.y = dy / maxDistance;
+                        
+                        handle.style.left = `${dx}px`;
+                        handle.style.top = `${dy}px`;
+                    }
+                    
+                    this.joystickActive = true;
+                };
+                
+                joystick.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    joystickRect = joystick.getBoundingClientRect();
+                    joystickCenter = {
+                        x: joystickRect.left + joystickRect.width / 2,
+                        y: joystickRect.top + joystickRect.height / 2
+                    };
+                    
+                    updateJoystickPosition(e.touches[0].clientX, e.touches[0].clientY);
+                });
+                
+                joystick.addEventListener('touchmove', (e) => {
+                    e.preventDefault();
+                    updateJoystickPosition(e.touches[0].clientX, e.touches[0].clientY);
+                });
+                
+                joystick.addEventListener('touchend', (e) => {
+                    e.preventDefault();
+                    this.joystickActive = false;
+                    this.joystickVector.x = 0;
+                    this.joystickVector.y = 0;
+                    handle.style.left = '0px';
+                    handle.style.top = '0px';
+                });
+                
+                // Botões de ação mobile
+                document.getElementById('mobileJump').addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    this.keys[' '] = true;
+                });
+                
+                document.getElementById('mobileJump').addEventListener('touchend', (e) => {
+                    e.preventDefault();
+                    this.keys[' '] = false;
+                });
+                
+                document.getElementById('mobileAction').addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    this.keys['e'] = true;
+                });
+                
+                document.getElementById('mobileAction').addEventListener('touchend', (e) => {
+                    e.preventDefault();
+                    this.keys['e'] = false;
+                });
+                
+                document.getElementById('mobileAttack').addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    this.mouse.down = true;
+                });
+                
+                document.getElementById('mobileAttack').addEventListener('touchend', (e) => {
+                    e.preventDefault();
+                    this.mouse.down = false;
+                });
+            }
+
+            update() {
+                // Atualizar gamepad
+                if (navigator.getGamepads) {
+                    const gamepads = navigator.getGamepads();
+                    if (gamepads[0]) {
+                        this.gamepad = gamepads[0];
+                    }
+                }
+            }
+
+            isKeyDown(key) {
+                return this.keys[key] === true;
+            }
+        }
+
+        // Sistema de Áudio
+        class AudioSystem {
+            constructor() {
+                this.context = new (window.AudioContext || window.webkitAudioContext)();
+                this.sounds = new Map();
+                this.music = null;
+                this.musicGain = this.context.createGain();
+                this.soundGain = this.context.createGain();
+                this.musicGain.connect(this.context.destination);
+                this.soundGain.connect(this.context.destination);
+                this.isMuted = false;
+                
+                // Configuração de volume
+                this.musicGain.gain.value = 0.3;
+                this.soundGain.gain.value = 0.7;
+            }
+
+            async loadSound(name, url) {
+                try {
+                    const response = await fetch(url);
+                    const arrayBuffer = await response.arrayBuffer();
+                    const audioBuffer = await this.context.decodeAudioData(arrayBuffer);
+                    this.sounds.set(name, audioBuffer);
+                } catch (error) {
+                    console.error(`Error loading sound ${name}:`, error);
+                }
+            }
+
+            playSound(name, options = {}) {
+                if (this.isMuted) return;
+                
+                const buffer = this.sounds.get(name);
+                if (!buffer) {
+                    console.warn(`Sound ${name} not found`);
+                    return;
+                }
+
+                const source = this.context.createBufferSource();
+                const gainNode = this.context.createGain();
+                
+                source.buffer = buffer;
+                source.connect(gainNode);
+                gainNode.connect(this.soundGain);
+                
+                if (options.volume !== undefined) {
+                    gainNode.gain.value = options.volume;
+                }
+                
+                if (options.loop) {
+                    source.loop = true;
+                }
+                
+                source.start(0);
+                return source;
+            }
+
+            playMusic(name) {
+                this.stopMusic();
+                this.music = this.playSound(name, { loop: true, volume: 0.5 });
+            }
+
+            stopMusic() {
+                if (this.music) {
+                    this.music.stop();
+                    this.music = null;
+                }
+            }
+
+            setMusicVolume(volume) {
+                this.musicGain.gain.value = volume;
+            }
+
+            setSoundVolume(volume) {
+                this.soundGain.gain.value = volume;
+            }
+
+            toggleMute() {
+                this.isMuted = !this.isMuted;
+                if (this.isMuted) {
+                    this.musicGain.gain.value = 0;
+                    this.soundGain.gain.value = 0;
+                } else {
+                    this.musicGain.gain.value = 0.3;
+                    this.soundGain.gain.value = 0.7;
+                }
+            }
+        }
+
+        // Sistema de Itens
+        class ItemSystem {
+            constructor() {
+                this.items = new Map();
+                this.recipes = new Map();
+                this.categories = new Map();
+                this.initItems();
+                this.initRecipes();
+            }
+
+            initItems() {
+                // Ferramentas
+                this.addItem({
+                    id: 'stone_axe',
+                    name: 'Machado de Pedra',
+                    description: 'Um machado básico para cortar árvores',
+                    type: 'tool',
+                    icon: '🪓',
+                    durability: 50,
+                    weight: 2,
+                    damage: 15,
+                    gatherPower: { wood: 2, stone: 1 }
+                });
+
+                this.addItem({
+                    id: 'stone_pickaxe',
+                    name: 'Picareta de Pedra',
+                    description: 'Uma picareta básica para minerar',
+                    type: 'tool',
+                    icon: '⛏️',
+                    durability: 50,
+                    weight: 2,
+                    damage: 10,
+                    gatherPower: { wood: 1, stone: 2 }
+                });
+
+                // Recursos
+                this.addItem({
+                    id: 'wood',
+                    name: 'Madeira',
+                    description: 'Madeira básica para construção',
+                    type: 'resource',
+                    icon: '🪵',
+                    stackSize: 50,
+                    weight: 0.5
+                });
+
+                this.addItem({
+                    id: 'stone',
+                    name: 'Pedra',
+                    description: 'Pedra para construção e ferramentas',
+                    type: 'resource',
+                    icon: '🪨',
+                    stackSize: 50,
+                    weight: 1
+                });
+
+                this.addItem({
+                    id: 'fiber',
+                    name: 'Fibra',
+                    description: 'Fibra vegetal para cordas',
+                    type: 'resource',
+                    icon: '🌿',
+                    stackSize: 100,
+                    weight: 0.1
+                });
+
+                // Comida
+                this.addItem({
+                    id: 'berry',
+                    name: 'Baga',
+                    description: 'Bagas silvestres, restaura um pouco de fome',
+                    type: 'food',
+                    icon: '🍓',
+                    stackSize: 20,
+                    weight: 0.1,
+                    nutrition: { hunger: 10, health: 5 }
+                });
+
+                this.addItem({
+                    id: 'cooked_meat',
+                    name: 'Carne Cozida',
+                    description: 'Carne cozida, restaura fome',
+                    type: 'food',
+                    icon: '🍖',
+                    stackSize: 10,
+                    weight: 0.5,
+                    nutrition: { hunger: 30, health: 20 }
+                });
+
+                // Água
+                this.addItem({
+                    id: 'water',
+                    name: 'Água',
+                    description: 'Água potável para beber',
+                    type: 'drink',
+                    icon: '💧',
+                    stackSize: 5,
+                    weight: 1,
+                    nutrition: { thirst: 30 }
+                });
+
+                // Armas
+                this.addItem({
+                    id: 'bow',
+                    name: 'Arco',
+                    description: 'Um arco básico para caça',
+                    type: 'weapon',
+                    icon: '🏹',
+                    durability: 100,
+                    weight: 1.5,
+                    damage: 25,
+                    range: 30
+                });
+
+                this.addItem({
+                    id: 'arrow',
+                    name: 'Flecha',
+                    description: 'Flecha para arco',
+                    type: 'ammo',
+                    icon: '➹',
+                    stackSize: 20,
+                    weight: 0.1
+                });
+            }
+
+            initRecipes() {
+                // Categorias
+                this.addCategory('tools', 'Ferramentas');
+                this.addCategory('weapons', 'Armas');
+                this.addCategory('resources', 'Recursos');
+                this.addCategory('construction', 'Construção');
+                this.addCategory('survival', 'Sobrevivência');
+
+                // Receitas
+                this.addRecipe({
+                    id: 'stone_axe',
+                    name: 'Machado de Pedra',
+                    category: 'tools',
+                    ingredients: [
+                        { id: 'wood', count: 5 },
+                        { id: 'stone', count: 3 },
+                        { id: 'fiber', count: 2 }
+                    ],
+                    result: { id: 'stone_axe', count: 1 },
+                    time: 10,
+                    requiresWorkbench: false
+                });
+
+                this.addRecipe({
+                    id: 'stone_pickaxe',
+                    name: 'Picareta de Pedra',
+                    category: 'tools',
+                    ingredients: [
+                        { id: 'wood', count: 5 },
+                        { id: 'stone', count: 3 },
+                        { id: 'fiber', count: 2 }
+                    ],
+                    result: { id: 'stone_pickaxe', count: 1 },
+                    time: 10,
+                    requiresWorkbench: false
+                });
+
+                this.addRecipe({
+                    id: 'campfire',
+                    name: 'Fogueira',
+                    category: 'survival',
+                    ingredients: [
+                        { id: 'wood', count: 10 },
+                        { id: 'stone', count: 5 }
+                    ],
+                    result: { id: 'campfire', count: 1 },
+                    time: 5,
+                    requiresWorkbench: false
+                });
+            }
+
+            addItem(item) {
+                this.items.set(item.id, item);
+            }
+
+            addCategory(id, name) {
+                this.categories.set(id, name);
+            }
+
+            addRecipe(recipe) {
+                this.recipes.set(recipe.id, recipe);
+            }
+
+            getItem(id) {
+                return this.items.get(id);
+            }
+
+            getRecipesByCategory(category) {
+                return Array.from(this.recipes.values()).filter(recipe => recipe.category === category);
+            }
+
+            getAllCategories() {
+                return Array.from(this.categories.entries()).map(([id, name]) => ({ id, name }));
+            }
+        }
+
+        // Sistema de Crafting
+        class CraftingSystem {
+            constructor(itemSystem, inventory) {
+                this.itemSystem = itemSystem;
+                this.inventory = inventory;
+                this.currentCategory = 'tools';
+            }
+
+            canCraft(recipe) {
+                for (const ingredient of recipe.ingredients) {
+                    const itemCount = this.inventory.getItemCount(ingredient.id);
+                    if (itemCount < ingredient.count) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            craft(recipe) {
+                if (!this.canCraft(recipe)) {
+                    return false;
+                }
+
+                // Remover ingredientes
+                for (const ingredient of recipe.ingredients) {
+                    this.inventory.removeItem(ingredient.id, ingredient.count);
+                }
+
+                // Adicionar resultado
+                this.inventory.addItem(recipe.result.id, recipe.result.count);
+                
+                return true;
+            }
+
+            updateUI() {
+                const categoriesElement = document.getElementById('craftingCategories');
+                const recipesElement = document.getElementById('craftingRecipes');
+                
+                // Limpar UI
+                categoriesElement.innerHTML = '';
+                recipesElement.innerHTML = '';
+                
+                // Categorias
+                const categories = this.itemSystem.getAllCategories();
+                categories.forEach(category => {
+                    const categoryElement = document.createElement('div');
+                    categoryElement.className = `crafting-category ${this.currentCategory === category.id ? 'active' : ''}`;
+                    categoryElement.textContent = category.name;
+                    categoryElement.addEventListener('click', () => {
+                        this.currentCategory = category.id;
+                        this.updateUI();
+                    });
+                    categoriesElement.appendChild(categoryElement);
+                });
+                
+                // Receitas
+                const recipes = this.itemSystem.getRecipesByCategory(this.currentCategory);
+                recipes.forEach(recipe => {
+                    const canCraft = this.canCraft(recipe);
+                    
+                    const recipeElement = document.createElement('div');
+                    recipeElement.className = 'crafting-recipe';
+                    
+                    const item = this.itemSystem.getItem(recipe.result.id);
+                    
+                    let ingredientsHTML = '';
+                    recipe.ingredients.forEach(ing => {
+                        const ingItem = this.itemSystem.getItem(ing.id);
+                        const hasEnough = this.inventory.getItemCount(ing.id) >= ing.count;
+                        ingredientsHTML += `
+                            <div class="ingredient">
+                                <span class="ingredient-name" style="color: ${hasEnough ? '#aaa' : '#ff6666'}">
+                                    ${ingItem.icon} ${ingItem.name}
+                                </span>
+                                <span class="ingredient-count" style="color: ${hasEnough ? '#fff' : '#ff6666'}">
+                                    ${this.inventory.getItemCount(ing.id)}/${ing.count}
+                                </span>
+                            </div>
+                        `;
+                    });
+                    
+                    recipeElement.innerHTML = `
+                        <div class="recipe-header">
+                            <div class="recipe-icon">${item.icon}</div>
+                            <div class="recipe-name">${recipe.name}</div>
+                        </div>
+                        <div class="recipe-ingredients">
+                            ${ingredientsHTML}
+                        </div>
+                        <button class="recipe-craft-btn" ${canCraft ? '' : 'disabled'}>
+                            ${canCraft ? 'Craftar' : 'Faltam recursos'}
+                        </button>
+                    `;
+                    
+                    const craftButton = recipeElement.querySelector('.recipe-craft-btn');
+                    if (canCraft) {
+                        craftButton.addEventListener('click', () => {
+                            if (this.craft(recipe)) {
+                                this.updateUI();
+                                // Atualizar inventário
+                                if (window.game && window.game.inventorySystem) {
+                                    window.game.inventorySystem.updateUI();
+                                }
+                            }
+                        });
+                    }
+                    
+                    recipesElement.appendChild(recipeElement);
+                });
+            }
+        }
+
+        // Sistema de Inventário
+        class InventorySystem {
+            constructor() {
+                this.slots = new Array(GameState.inventory.slots).fill(null);
+                this.hotbar = GameState.hotbar.items;
+                this.selectedHotbarIndex = 0;
+                this.weight = 0;
+                this.maxWeight = GameState.player.maxWeight;
+                this.initUI();
+            }
+
+            initUI() {
+                this.updateUI();
+                this.setupEventListeners();
+            }
+
+            setupEventListeners() {
+                // Hotbar
+                document.querySelectorAll('.hotkey-slot').forEach(slot => {
+                    slot.addEventListener('click', (e) => {
+                        const index = parseInt(slot.dataset.slot);
+                        this.selectHotbarSlot(index);
+                    });
+                });
+
+                // Teclas numéricas para hotbar
+                window.addEventListener('keydown', (e) => {
+                    const key = parseInt(e.key);
+                    if (!isNaN(key) && key >= 0 && key <= 9) {
+                        const index = key === 0 ? 9 : key - 1;
+                        this.selectHotbarSlot(index);
+                    }
+                });
+            }
+
+            selectHotbarSlot(index) {
+                if (index < 0 || index >= this.hotbar.length) return;
+                
+                this.selectedHotbarIndex = index;
+                
+                // Atualizar UI
+                document.querySelectorAll('.hotkey-slot').forEach(slot => {
+                    slot.classList.remove('active');
+                });
+                
+                document.querySelector(`.hotkey-slot[data-slot="${index}"]`).classList.add('active');
+                
+                // Atualizar estado do jogo
+                GameState.hotbar.selectedIndex = index;
+            }
+
+            addItem(itemId, count = 1) {
+                const item = window.game.itemSystem.getItem(itemId);
+                if (!item) return false;
+
+                // Verificar peso
+                const itemWeight = item.weight || 0.1;
+                if (this.weight + itemWeight * count > this.maxWeight) {
+                    window.game.notifications.show("Inventário", "Inventário muito pesado!", "warning");
+                    return false;
+                }
+
+                // Tentar adicionar a stacks existentes
+                for (let i = 0; i < this.slots.length; i++) {
+                    if (this.slots[i] && this.slots[i].id === itemId) {
+                        const stackSize = item.stackSize || 1;
+                        const space = stackSize - this.slots[i].count;
+                        
+                        if (space > 0) {
+                            const toAdd = Math.min(count, space);
+                            this.slots[i].count += toAdd;
+                            count -= toAdd;
+                            this.weight += itemWeight * toAdd;
+                        }
+                        
+                        if (count === 0) {
+                            this.updateUI();
+                            return true;
+                        }
+                    }
+                }
+
+                // Adicionar a slots vazios
+                for (let i = 0; i < this.slots.length; i++) {
+                    if (!this.slots[i]) {
+                        const stackSize = item.stackSize || 1;
+                        const toAdd = Math.min(count, stackSize);
+                        
+                        this.slots[i] = {
+                            id: itemId,
+                            count: toAdd,
+                            durability: item.durability || null
+                        };
+                        
+                        count -= toAdd;
+                        this.weight += itemWeight * toAdd;
+                        
+                        if (count === 0) {
+                            this.updateUI();
+                            return true;
+                        }
+                    }
+                }
+
+                // Se ainda há itens para adicionar, inventário está cheio
+                if (count > 0) {
+                    window.game.notifications.show("Inventário", "Inventário cheio!", "warning");
+                }
+                
+                this.updateUI();
+                return count === 0;
+            }
+
+            removeItem(itemId, count = 1) {
+                for (let i = this.slots.length - 1; i >= 0 && count > 0; i--) {
+                    if (this.slots[i] && this.slots[i].id === itemId) {
+                        const item = window.game.itemSystem.getItem(itemId);
+                        const itemWeight = item.weight || 0.1;
+                        
+                        if (this.slots[i].count <= count) {
+                            this.weight -= itemWeight * this.slots[i].count;
+                            count -= this.slots[i].count;
+                            this.slots[i] = null;
+                        } else {
+                            this.slots[i].count -= count;
+                            this.weight -= itemWeight * count;
+                            count = 0;
+                        }
+                    }
+                }
+                
+                this.updateUI();
+                return count === 0;
+            }
+
+            getItemCount(itemId) {
+                let total = 0;
+                for (const slot of this.slots) {
+                    if (slot && slot.id === itemId) {
+                        total += slot.count;
+                    }
+                }
+                return total;
+            }
+
+            getSelectedItem() {
+                return this.hotbar[this.selectedHotbarIndex];
+            }
+
+            updateUI() {
+                // Atualizar inventário
+                const inventoryGrid = document.getElementById('inventoryGrid');
+                inventoryGrid.innerHTML = '';
+                
+                for (let i = 0; i < this.slots.length; i++) {
+                    const slot = this.slots[i];
+                    const slotElement = document.createElement('div');
+                    slotElement.className = 'inventory-slot';
+                    if (!slot) slotElement.classList.add('empty');
+                    
+                    if (slot) {
+                        const item = window.game.itemSystem.getItem(slot.id);
+                        slotElement.innerHTML = `
+                            <div class="slot-icon">${item.icon}</div>
+                            <div class="slot-count">${slot.count}</div>
+                        `;
+                        
+                        slotElement.addEventListener('click', () => {
+                            // Aqui poderia ter lógica de drag & drop ou usar item
+                        });
+                    }
+                    
+                    inventoryGrid.appendChild(slotElement);
+                }
+                
+                // Atualizar hotbar
+                document.querySelectorAll('.hotkey-slot').forEach((slotElement, index) => {
+                    const slot = this.hotbar[index];
+                    const icon = slotElement.querySelector('.hotkey-icon');
+                    const count = slotElement.querySelector('.hotkey-count');
+                    
+                    if (slot) {
+                        const item = window.game.itemSystem.getItem(slot.id);
+                        icon.textContent = item.icon;
+                        count.textContent = slot.count > 1 ? slot.count : '';
+                    } else {
+                        icon.textContent = '';
+                        count.textContent = '';
+                    }
+                });
+                
+                // Atualizar estatísticas
+                this.updateStatsUI();
+            }
+
+            updateStatsUI() {
+                // Status do jogador
+                const statsList = document.getElementById('playerStatsList');
+                statsList.innerHTML = `
+                    <div class="stat-item">
+                        <span class="stat-name">Nível</span>
+                        <span class="stat-value">${GameState.player.level}</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-name">XP</span>
+                        <span class="stat-value">${GameState.player.xp}</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-name">Peso</span>
+                        <span class="stat-value">${this.weight.toFixed(1)}/${this.maxWeight}kg</span>
+                    </div>
+                `;
+                
+                // Habilidades
+                const skillsList = document.getElementById('playerSkillsList');
+                skillsList.innerHTML = `
+                    <div class="stat-item">
+                        <span class="stat-name">Sobrevivência</span>
+                        <span class="stat-value">${GameState.skills.survival}</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-name">Construção</span>
+                        <span class="stat-value">${GameState.skills.construction}</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-name">Combate</span>
+                        <span class="stat-value">${GameState.skills.combat}</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-name">Coleta</span>
+                        <span class="stat-value">${GameState.skills.gathering}</span>
+                    </div>
+                `;
+            }
+        }
+
+        // Classe principal do jogo
+        class WildernessSurvivor {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.engine = null;
+                this.scene = null;
+                this.camera = null;
+                this.light = null;
+                
+                // Sistemas
+                this.input = new InputSystem();
+                this.audio = new AudioSystem();
+                this.notifications = new NotificationSystem();
+                this.itemSystem = new ItemSystem();
+                this.inventorySystem = new InventorySystem();
+                this.craftingSystem = new CraftingSystem(this.itemSystem, this.inventorySystem);
+                
+                // Estado
+                this.isInitialized = false;
+                this.lastUpdateTime = 0;
+                this.lastAutoSaveTime = 0;
+                this.dayNightCycle = 0.5;
+                
+                // Controles de UI
+                this.setupUIControls();
+                
+                // Iniciar o jogo
+                this.init();
+            }
+
+            setupUIControls() {
+                // Botões de fechar
+                document.getElementById('closeInventory').addEventListener('click', () => {
+                    document.getElementById('inventory').classList.remove('active');
+                    this.resumeGame();
+                });
+
+                document.getElementById('closeCrafting').addEventListener('click', () => {
+                    document.getElementById('craftingMenu').classList.remove('active');
+                    this.resumeGame();
+                });
+
+                document.getElementById('closeBuild').addEventListener('click', () => {
+                    document.getElementById('buildMenu').classList.remove('active');
+                    this.resumeGame();
+                });
+
+                // Menu de pausa
+                document.getElementById('resumeBtn').addEventListener('click', () => {
+                    this.resumeGame();
+                });
+
+                document.getElementById('saveBtn').addEventListener('click', () => {
+                    this.saveGame();
+                });
+
+                document.getElementById('quitBtn').addEventListener('click', () => {
+                    if (confirm('Deseja realmente sair? O progresso será salvo automaticamente.')) {
+                        this.saveGame();
+                        // Em um jogo real, aqui iríamos para o menu principal
+                        location.reload();
+                    }
+                });
+
+                // Teclas para menus
+                window.addEventListener('keydown', (e) => {
+                    if (e.key === 'i' || e.key === 'I') {
+                        this.toggleInventory();
+                    } else if (e.key === 'c' || e.key === 'C') {
+                        this.toggleCrafting();
+                    } else if (e.key === 'b' || e.key === 'B') {
+                        this.toggleBuildMenu();
+                    } else if (e.key === 'Escape') {
+                        this.togglePauseMenu();
+                    } else if (e.key === 'Tab') {
+                        e.preventDefault();
+                        this.toggleRadialMenu();
+                    }
+                });
+            }
+
+            toggleInventory() {
+                const inventory = document.getElementById('inventory');
+                if (inventory.classList.contains('active')) {
+                    inventory.classList.remove('active');
+                    this.resumeGame();
+                } else {
+                    this.pauseGame();
+                    inventory.classList.add('active');
+                    this.inventorySystem.updateUI();
+                }
+            }
+
+            toggleCrafting() {
+                const crafting = document.getElementById('craftingMenu');
+                if (crafting.classList.contains('active')) {
+                    crafting.classList.remove('active');
+                    this.resumeGame();
+                } else {
+                    this.pauseGame();
+                    crafting.classList.add('active');
+                    this.craftingSystem.updateUI();
+                }
+            }
+
+            toggleBuildMenu() {
+                const build = document.getElementById('buildMenu');
+                if (build.classList.contains('active')) {
+                    build.classList.remove('active');
+                    this.resumeGame();
+                } else {
+                    this.pauseGame();
+                    build.classList.add('active');
+                    // Aqui iria a lógica para atualizar o menu de construção
+                }
+            }
+
+            togglePauseMenu() {
+                const pause = document.getElementById('pauseMenu');
+                if (pause.classList.contains('active')) {
+                    this.resumeGame();
+                } else {
+                    this.pauseGame();
+                    pause.classList.add('active');
+                }
+            }
+
+            toggleRadialMenu() {
+                const radial = document.getElementById('radialMenu');
+                if (radial.classList.contains('active')) {
+                    radial.classList.remove('active');
+                    this.resumeGame();
+                } else {
+                    this.pauseGame();
+                    radial.classList.add('active');
+                }
+            }
+
+            pauseGame() {
+                GameState.isPaused = true;
+                if (this.scene) {
+                    this.scene.pauseAnimation();
+                }
+            }
+
+            resumeGame() {
+                GameState.isPaused = false;
+                document.getElementById('inventory').classList.remove('active');
+                document.getElementById('craftingMenu').classList.remove('active');
+                document.getElementById('buildMenu').classList.remove('active');
+                document.getElementById('pauseMenu').classList.remove('active');
+                document.getElementById('radialMenu').classList.remove('active');
+                
+                if (this.scene) {
+                    this.scene.resumeAnimation();
+                }
+            }
+
+            async init() {
+                try {
+                    // Inicializar engine Babylon.js
+                    this.engine = new BABYLON.Engine(this.canvas, true, {
+                        preserveDrawingBuffer: true,
+                        stencil: true,
+                        disableWebGL2Support: false
+                    });
+
+                    // Criar cena
+                    this.scene = new BABYLON.Scene(this.engine);
+                    this.scene.clearColor = new BABYLON.Color4(0.1, 0.1, 0.15, 1.0);
+
+                    // Configurar câmera
+                    this.setupCamera();
+
+                    // Configurar iluminação
+                    this.setupLighting();
+
+                    // Configurar ambiente
+                    this.setupEnvironment();
+
+                    // Configurar física
+                    this.setupPhysics();
+
+                    // Carregar assets
+                    await this.loadAssets();
+
+                    // Configurar controles do jogador
+                    this.setupPlayer();
+
+                    // Iniciar loop do jogo
+                    this.engine.runRenderLoop(() => {
+                        if (!GameState.isPaused) {
+                            this.update();
+                            this.scene.render();
+                        }
+                    });
+
+                    // Redimensionamento da janela
+                    window.addEventListener('resize', () => {
+                        this.engine.resize();
+                    });
+
+                    // Esconder tela de carregamento
+                    setTimeout(() => {
+                        document.getElementById('loadingScreen').style.opacity = '0';
+                        setTimeout(() => {
+                            document.getElementById('loadingScreen').style.display = 'none';
+                        }, 1000);
+                    }, 1000);
+
+                    this.isInitialized = true;
+                    this.notifications.show("Bem-vindo", "Você acaba de acordar em uma floresta desconhecida... Sobreviva!", "info");
+                    
+                    // Adicionar alguns itens iniciais
+                    this.inventorySystem.addItem('stone_axe', 1);
+                    this.inventorySystem.addItem('wood', 10);
+                    this.inventorySystem.addItem('stone', 5);
+                    this.inventorySystem.addItem('berry', 5);
+                    this.inventorySystem.addItem('water', 1);
+
+                } catch (error) {
+                    console.error("Erro ao inicializar o jogo:", error);
+                    this.notifications.show("Erro", "Falha ao carregar o jogo. Recarregue a página.", "error");
+                }
+            }
+
+            setupCamera() {
+                // Câmera free camera para debug ou câmera de primeira pessoa
+                if (CONFIG.DEBUG) {
+                    this.camera = new BABYLON.FreeCamera("camera", new BABYLON.Vector3(0, 5, -10), this.scene);
+                    this.camera.setTarget(BABYLON.Vector3.Zero());
+                    this.camera.attachControl(this.canvas, true);
+                } else {
+                    // Câmera em primeira pessoa
+                    this.camera = new BABYLON.FreeCamera("playerCamera", new BABYLON.Vector3(0, 2, 0), this.scene);
+                    this.camera.attachControl(this.canvas, true);
+                    this.camera.minZ = 0.1;
+                    this.camera.speed = 0.5;
+                    this.camera.angularSensibility = 2000;
+                    this.camera.applyGravity = true;
+                    this.camera.checkCollisions = true;
+                    this.camera.ellipsoid = new BABYLON.Vector3(0.5, 1, 0.5);
+                    this.camera.ellipsoidOffset = new BABYLON.Vector3(0, 1, 0);
+                }
+
+                // Configurar controles de câmera
+                this.camera.keysUp = [87]; // W
+                this.camera.keysDown = [83]; // S
+                this.camera.keysLeft = [65]; // A
+                this.camera.keysRight = [68]; // D
+                this.camera.keysUpward = [32]; // Espaço
+                this.camera.keysDownward = [16]; // Shift
+            }
+
+            setupLighting() {
+                // Luz direcional (sol)
+                this.light = new BABYLON.DirectionalLight("sun", new BABYLON.Vector3(-1, -2, -1), this.scene);
+                this.light.intensity = 0.8;
+                this.light.shadowEnabled = true;
+                
+                // Configurar sombras
+                const shadowGenerator = new BABYLON.ShadowGenerator(1024, this.light);
+                shadowGenerator.useBlurExponentialShadowMap = true;
+                shadowGenerator.blurScale = 2;
+                shadowGenerator.setDarkness(0.4);
+                
+                // Luz ambiente
+                const ambientLight = new BABYLON.HemisphericLight("ambient", new BABYLON.Vector3(0, 1, 0), this.scene);
+                ambientLight.intensity = 0.3;
+                
+                // Neblina
+                this.scene.fogMode = BABYLON.Scene.FOGMODE_EXP;
+                this.scene.fogDensity = 0.01;
+                this.scene.fogColor = new BABYLON.Color3(0.9, 0.9, 0.85);
+            }
+
+            setupEnvironment() {
+                // Criar terreno básico
+                const ground = BABYLON.MeshBuilder.CreateGround("ground", {
+                    width: 1000,
+                    height: 1000,
+                    subdivisions: 100
+                }, this.scene);
+                
+                // Material do terreno
+                const groundMaterial = new BABYLON.StandardMaterial("groundMaterial", this.scene);
+                groundMaterial.diffuseTexture = new BABYLON.Texture("https://i.imgur.com/MZQ9Q8z.jpg", this.scene);
+                groundMaterial.diffuseTexture.uScale = 100;
+                groundMaterial.diffuseTexture.vScale = 100;
+                groundMaterial.specularColor = new BABYLON.Color3(0, 0, 0);
+                ground.material = groundMaterial;
+                ground.receiveShadows = true;
+                ground.checkCollisions = true;
+                
+                // Skybox
+                const skybox = BABYLON.MeshBuilder.CreateBox("skyBox", { size: 1000 }, this.scene);
+                const skyboxMaterial = new BABYLON.StandardMaterial("skyBox", this.scene);
+                skyboxMaterial.backFaceCulling = false;
+                skyboxMaterial.reflectionTexture = new BABYLON.CubeTexture(
+                    "https://assets.babylonjs.com/textures/skybox/TropicalSunnyDay",
+                    this.scene
+                );
+                skyboxMaterial.reflectionTexture.coordinatesMode = BABYLON.Texture.SKYBOX_MODE;
+                skyboxMaterial.disableLighting = true;
+                skybox.material = skyboxMaterial;
+                
+                // Água (plano simples)
+                const waterMesh = BABYLON.MeshBuilder.CreateGround("water", {
+                    width: 500,
+                    height: 500
+                }, this.scene);
+                waterMesh.position.y = -0.5;
+                
+                // Criar algumas árvores e rochas
+                this.generateWorld();
+            }
+
+            setupPhysics() {
+                // Habilitar física na cena
+                this.scene.enablePhysics(new BABYLON.Vector3(0, -9.81, 0), new BABYLON.AmmoJSPlugin());
+                
+                // Aplicar física ao terreno
+                const ground = this.scene.getMeshByName("ground");
+                if (ground) {
+                    ground.physicsImpostor = new BABYLON.PhysicsImpostor(
+                        ground,
+                        BABYLON.PhysicsImpostor.MeshImpostor,
+                        { mass: 0, restitution: 0.3 },
+                        this.scene
+                    );
+                }
+            }
+
+            async loadAssets() {
+                // Atualizar barra de carregamento
+                const loadingBar = document.getElementById('loadingBar');
+                const loadingText = document.getElementById('loadingText');
+                
+                const steps = [
+                    { text: "Carregando motores 3D...", progress: 10 },
+                    { text: "Inicializando física...", progress: 25 },
+                    { text: "Carregando ambiente...", progress: 40 },
+                    { text: "Configurando iluminação...", progress: 55 },
+                    { text: "Preparando sistemas...", progress: 70 },
+                    { text: "Carregando assets...", progress: 85 },
+                    { text: "Inicializando mundo...", progress: 95 },
+                    { text: "Pronto para jogar!", progress: 100 }
+                ];
+                
+                for (let i = 0; i < steps.length; i++) {
+                    loadingText.textContent = steps[i].text;
+                    loadingBar.style.width = `${steps[i].progress}%`;
+                    await new Promise(resolve => setTimeout(resolve, 200));
+                }
+            }
+
+            generateWorld() {
+                // Gerar árvores
+                for (let i = 0; i < 50; i++) {
+                    const tree = BABYLON.MeshBuilder.CreateCylinder("tree" + i, {
+                        height: 5 + Math.random() * 3,
+                        diameterTop: 0.2,
+                        diameterBottom: 0.5,
+                        tessellation: 6
+                    }, this.scene);
+                    
+                    const x = (Math.random() - 0.5) * 200;
+                    const z = (Math.random() - 0.5) * 200;
+                    tree.position = new BABYLON.Vector3(x, 2.5, z);
+                    
+                    // Material da árvore
+                    const treeMaterial = new BABYLON.StandardMaterial("treeMaterial", this.scene);
+                    treeMaterial.diffuseColor = new BABYLON.Color3(0.3, 0.2, 0.1);
+                    tree.material = treeMaterial;
+                    
+                    // Criar copa da árvore
+                    const leaves = BABYLON.MeshBuilder.CreateSphere("leaves" + i, {
+                        diameter: 3 + Math.random() * 2
+                    }, this.scene);
+                    leaves.position = new BABYLON.Vector3(x, 5 + Math.random() * 2, z);
+                    
+                    const leavesMaterial = new BABYLON.StandardMaterial("leavesMaterial", this.scene);
+                    leavesMaterial.diffuseColor = new BABYLON.Color3(0.1, 0.4, 0.1);
+                    leaves.material = leavesMaterial;
+                }
+                
+                // Gerar rochas
+                for (let i = 0; i < 30; i++) {
+                    const rock = BABYLON.MeshBuilder.CreateSphere("rock" + i, {
+                        diameter: 1 + Math.random() * 2,
+                        segments: 4
+                    }, this.scene);
+                    
+                    const x = (Math.random() - 0.5) * 200;
+                    const z = (Math.random() - 0.5) * 200;
+                    const y = 0.5 + Math.random() * 0.5;
+                    rock.position = new BABYLON.Vector3(x, y, z);
+                    
+                    // Material da rocha
+                    const rockMaterial = new BABYLON.StandardMaterial("rockMaterial", this.scene);
+                    rockMaterial.diffuseColor = new BABYLON.Color3(0.4, 0.4, 0.4);
+                    rockMaterial.specularColor = new BABYLON.Color3(0.1, 0.1, 0.1);
+                    rock.material = rockMaterial;
+                }
+            }
+
+            setupPlayer() {
+                // Aqui iria a lógica para criar o modelo do jogador
+                // Por enquanto, apenas usamos a câmera como jogador
+                
+                // Adicionar colisão à câmera
+                if (this.camera) {
+                    this.camera.ellipsoid = new BABYLON.Vector3(0.5, 1, 0.5);
+                    this.camera.ellipsoidOffset = new BABYLON.Vector3(0, 1, 0);
+                    this.camera.checkCollisions = true;
+                    this.camera.applyGravity = true;
+                }
+            }
+
+            update() {
+                if (!this.isInitialized || GameState.isPaused) return;
+                
+                const currentTime = Date.now();
+                const deltaTime = (currentTime - this.lastUpdateTime) / 1000;
+                this.lastUpdateTime = currentTime;
+                
+                // Atualizar tempo do jogo
+                GameState.gameTime += deltaTime;
+                
+                // Atualizar ciclo dia/noite
+                this.updateDayNightCycle(deltaTime);
+                
+                // Atualizar status do jogador
+                this.updatePlayerStatus(deltaTime);
+                
+                // Atualizar input
+                this.input.update();
+                
+                // Atualizar controles do jogador
+                this.updatePlayerControls(deltaTime);
+                
+                // Salvar automaticamente
+                if (currentTime - this.lastAutoSaveTime > CONFIG.AUTO_SAVE_INTERVAL) {
+                    this.saveGame();
+                    this.lastAutoSaveTime = currentTime;
+                }
+                
+                // Atualizar HUD
+                this.updateHUD();
+            }
+
+            updateDayNightCycle(deltaTime) {
+                // Atualizar ciclo dia/noite (24 minutos de jogo = 24 horas)
+                this.dayNightCycle += deltaTime / (CONFIG.DAY_CYCLE_DURATION * 60);
+                if (this.dayNightCycle > 1) this.dayNightCycle -= 1;
+                
+                // Atualizar intensidade da luz baseada no tempo
+                const time = this.dayNightCycle;
+                let lightIntensity = 0;
+                
+                if (time > 0.25 && time < 0.75) {
+                    // Dia
+                    lightIntensity = 0.8;
+                } else if (time > 0.2 && time <= 0.25) {
+                    // Amanhecer
+                    const dawnProgress = (time - 0.2) / 0.05;
+                    lightIntensity = 0.8 * dawnProgress;
+                } else if (time >= 0.75 && time < 0.8) {
+                    // Anoitecer
+                    const duskProgress = 1 - ((time - 0.75) / 0.05);
+                    lightIntensity = 0.8 * duskProgress;
+                } else {
+                    // Noite
+                    lightIntensity = 0.1;
+                }
+                
+                if (this.light) {
+                    this.light.intensity = lightIntensity;
+                    
+                    // Atualizar direção da luz (simulando movimento do sol)
+                    const sunAngle = time * Math.PI * 2;
+                    this.light.direction = new BABYLON.Vector3(
+                        Math.cos(sunAngle),
+                        Math.sin(sunAngle) * 2 - 1,
+                        Math.sin(sunAngle)
+                    );
+                }
+                
+                // Atualizar cor do céu baseada no tempo
+                if (this.scene) {
+                    if (time > 0.2 && time < 0.8) {
+                        // Dia
+                        this.scene.clearColor = new BABYLON.Color4(0.6, 0.8, 1.0, 1.0);
+                        this.scene.fogColor = new BABYLON.Color3(0.9, 0.9, 0.85);
+                    } else {
+                        // Noite
+                        this.scene.clearColor = new BABYLON.Color4(0.05, 0.05, 0.1, 1.0);
+                        this.scene.fogColor = new BABYLON.Color3(0.2, 0.2, 0.3);
+                    }
+                }
+            }
+
+            updatePlayerStatus(deltaTime) {
+                // Reduzir fome e sede com o tempo
+                GameState.player.hunger = Math.max(0, GameState.player.hunger - deltaTime * 0.5);
+                GameState.player.thirst = Math.max(0, GameState.player.thirst - deltaTime * 0.8);
+                
+                // Reduzir energia ao correr ou realizar ações
+                if (this.input.isKeyDown('shift') || this.input.joystickActive) {
+                    GameState.player.energy = Math.max(0, GameState.player.energy - deltaTime * 2);
+                } else {
+                    // Recuperar energia lentamente
+                    GameState.player.energy = Math.min(100, GameState.player.energy + deltaTime * 1);
+                }
+                
+                // Efeitos da fome e sede
+                if (GameState.player.hunger < 20) {
+                    this.addStatusEffect("hungry", "Você está com fome");
+                    // Reduzir saúde lentamente
+                    GameState.player.health = Math.max(0, GameState.player.health - deltaTime * 0.2);
+                }
+                
+                if (GameState.player.thirst < 20) {
+                    this.addStatusEffect("thirsty", "Você está com sede");
+                    // Reduzir saúde mais rapidamente
+                    GameState.player.health = Math.max(0, GameState.player.health - deltaTime * 0.5);
+                }
+                
+                // Temperatura corporal (simples)
+                const worldTemp = 20; // Temperatura ambiente base
+                const tempDiff = worldTemp - GameState.player.temperature;
+                GameState.player.temperature += tempDiff * deltaTime * 0.1;
+                
+                if (GameState.player.temperature < 35) {
+                    this.addStatusEffect("cold", "Você está com frio");
+                } else if (GameState.player.temperature > 38) {
+                    this.addStatusEffect("hot", "Você está com calor");
+                }
+                
+                // Verificar morte
+                if (GameState.player.health <= 0) {
+                    this.playerDeath();
+                }
+            }
+
+            addStatusEffect(type, text) {
+                // Adicionar indicador de status se não existir
+                const indicators = document.querySelector('.indicators');
+                const existing = indicators.querySelector(`.indicator.${type}`);
+                
+                if (!existing) {
+                    const indicator = document.createElement('div');
+                    indicator.className = `indicator ${type}`;
+                    
+                    let icon = "ℹ️";
+                    if (type === "cold") icon = "❄️";
+                    if (type === "hot") icon = "🔥";
+                    if (type === "hungry") icon = "🍖";
+                    if (type === "thirsty") icon = "💧";
+                    if (type === "bleeding") icon = "💉";
+                    if (type === "sick") icon = "🤢";
+                    
+                    indicator.innerHTML = `
+                        <i>${icon}</i>
+                        <span class="indicator-text">${text}</span>
+                    `;
+                    
+                    indicators.appendChild(indicator);
+                }
+                
+                // Remover indicadores que não são mais relevantes
+                const allIndicators = indicators.querySelectorAll('.indicator');
+                allIndicators.forEach(ind => {
+                    const type = ind.classList[1];
+                    if (type === "hungry" && GameState.player.hunger >= 20) {
+                        ind.remove();
+                    } else if (type === "thirsty" && GameState.player.thirst >= 20) {
+                        ind.remove();
+                    } else if (type === "cold" && GameState.player.temperature >= 35) {
+                        ind.remove();
+                    } else if (type === "hot" && GameState.player.temperature <= 38) {
+                        ind.remove();
+                    }
+                });
+            }
+
+            updatePlayerControls(deltaTime) {
+                // Controles do jogador via input system
+                if (this.input.isMobile) {
+                    // Controles mobile com joystick
+                    if (this.input.joystickActive && this.camera) {
+                        const speed = 0.1;
+                        const forward = new BABYLON.Vector3(0, 0, -this.input.joystickVector.y * speed);
+                        const right = new BABYLON.Vector3(this.input.joystickVector.x * speed, 0, 0);
+                        
+                        this.camera.cameraDirection.addInPlace(forward);
+                        this.camera.cameraDirection.addInPlace(right);
+                    }
+                }
+                
+                // Ataque com mouse/botão
+                if (this.input.mouse.down) {
+                    this.playerAttack();
+                }
+                
+                // Interação
+                if (this.input.isKeyDown('e')) {
+                    this.playerInteract();
+                    this.input.keys['e'] = false; // Reset para evitar repetição
+                }
+            }
+
+            playerAttack() {
+                const selectedItem = this.inventorySystem.getSelectedItem();
+                if (selectedItem) {
+                    const item = this.itemSystem.getItem(selectedItem.id);
+                    
+                    if (item.type === 'weapon' || item.type === 'tool') {
+                        // Lógica de ataque
+                        this.notifications.show("Ataque", `Você atacou com ${item.name}`, "info");
+                        
+                        // Reduzir durabilidade
+                        if (item.durability) {
+                            // Aqui iria a lógica para reduzir durabilidade
+                        }
+                    }
+                } else {
+                    // Ataque desarmado
+                    this.notifications.show("Ataque", "Soco desferido", "info");
+                }
+            }
+
+            playerInteract() {
+                // Lógica de interação com objetos
+                this.notifications.show("Interação", "Procurando itens próximos...", "info");
+                
+                // Simular encontro de recursos
+                if (Math.random() > 0.7) {
+                    const resources = ['wood', 'stone', 'berry', 'fiber'];
+                    const resource = resources[Math.floor(Math.random() * resources.length)];
+                    const count = 1 + Math.floor(Math.random() * 3);
+                    
+                    if (this.inventorySystem.addItem(resource, count)) {
+                        const item = this.itemSystem.getItem(resource);
+                        this.notifications.show("Item Encontrado", `Você encontrou ${count}x ${item.name}`, "item");
+                    }
+                }
+            }
+
+            playerDeath() {
+                this.notifications.show("Morte", "Você morreu! O jogo será reiniciado.", "error");
+                
+                setTimeout(() => {
+                    // Resetar estado do jogo
+                    GameState.player.health = 100;
+                    GameState.player.hunger = 100;
+                    GameState.player.thirst = 100;
+                    GameState.player.energy = 100;
+                    GameState.player.temperature = 36.5;
+                    
+                    // Limpar inventário
+                    this.inventorySystem.slots = new Array(GameState.inventory.slots).fill(null);
+                    this.inventorySystem.weight = 0;
+                    this.inventorySystem.updateUI();
+                    
+                    // Reposicionar jogador
+                    if (this.camera) {
+                        this.camera.position = new BABYLON.Vector3(0, 5, 0);
+                    }
+                    
+                    this.notifications.show("Renascimento", "Você renasceu em um novo local.", "info");
+                }, 3000);
+            }
+
+            updateHUD() {
+                // Atualizar barras de status
+                document.getElementById('healthValue').textContent = `${Math.round(GameState.player.health)}%`;
+                document.getElementById('healthBar').style.width = `${GameState.player.health}%`;
+                
+                document.getElementById('hungerValue').textContent = `${Math.round(GameState.player.hunger)}%`;
+                document.getElementById('hungerBar').style.width = `${GameState.player.hunger}%`;
+                
+                document.getElementById('thirstValue').textContent = `${Math.round(GameState.player.thirst)}%`;
+                document.getElementById('thirstBar').style.width = `${GameState.player.thirst}%`;
+                
+                document.getElementById('energyValue').textContent = `${Math.round(GameState.player.energy)}%`;
+                document.getElementById('energyBar').style.width = `${GameState.player.energy}%`;
+                
+                document.getElementById('temperatureValue').textContent = `${GameState.player.temperature.toFixed(1)}°C`;
+                const tempPercent = ((GameState.player.temperature - 35) / 5) * 100;
+                document.getElementById('temperatureBar').style.width = `${Math.max(0, Math.min(100, tempPercent))}%`;
+                
+                // Atualizar hora do dia
+                const time = this.dayNightCycle;
+                const hours = Math.floor(time * 24);
+                const minutes = Math.floor((time * 24 * 60) % 60);
+                const timeString = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+                
+                // Adicionar indicador de tempo se não existir
+                let timeIndicator = document.querySelector('.indicator.time');
+                if (!timeIndicator) {
+                    timeIndicator = document.createElement('div');
+                    timeIndicator.className = 'indicator time';
+                    document.querySelector('.indicators').appendChild(timeIndicator);
+                }
+                timeIndicator.innerHTML = `<i>⏰</i><span class="indicator-text">${timeString}</span>`;
+            }
+
+            saveGame() {
+                try {
+                    // Salvar estado do jogo
+                    const saveData = {
+                        player: GameState.player,
+                        inventory: {
+                            slots: this.inventorySystem.slots,
+                            hotbar: this.inventorySystem.hotbar
+                        },
+                        skills: GameState.skills,
+                        world: GameState.world,
+                        gameTime: GameState.gameTime
+                    };
+                    
+                    localStorage.setItem(CONFIG.SAVE_KEY, JSON.stringify(saveData));
+                    this.notifications.show("Jogo Salvo", "Progresso salvo com sucesso!", "success");
+                    
+                    return true;
+                } catch (error) {
+                    console.error("Erro ao salvar jogo:", error);
+                    this.notifications.show("Erro", "Falha ao salvar o jogo", "error");
+                    return false;
+                }
+            }
+
+            loadGame() {
+                try {
+                    const saveData = localStorage.getItem(CONFIG.SAVE_KEY);
+                    if (!saveData) return false;
+                    
+                    const data = JSON.parse(saveData);
+                    
+                    // Carregar dados
+                    Object.assign(GameState.player, data.player);
+                    this.inventorySystem.slots = data.inventory.slots || [];
+                    this.inventorySystem.hotbar = data.inventory.hotbar || [];
+                    Object.assign(GameState.skills, data.skills);
+                    Object.assign(GameState.world, data.world);
+                    GameState.gameTime = data.gameTime || 0;
+                    
+                    // Atualizar UI
+                    this.inventorySystem.updateUI();
+                    
+                    this.notifications.show("Jogo Carregado", "Progresso carregado com sucesso!", "success");
+                    return true;
+                } catch (error) {
+                    console.error("Erro ao carregar jogo:", error);
+                    return false;
+                }
+            }
+        }
+
+        // Inicializar o jogo quando a página carregar
+        window.addEventListener('DOMContentLoaded', () => {
+            window.game = new WildernessSurvivor();
+        });
+    </script>
+</body>
+</html>
